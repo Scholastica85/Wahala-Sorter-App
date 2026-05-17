@@ -1,15 +1,20 @@
-import { Task } from '../types';
+import type { Task, ColumnStatus } from '../types';
+import { COLUMNS } from '../types';
 
 interface TaskCardProps {
   task: Task;
   onDelete: (id: string) => void;
+  onMove: (taskId: string, targetStatus: ColumnStatus) => void;
 }
 
-export function TaskCard({ task, onDelete }: TaskCardProps) {
+export function TaskCard({ task, onDelete, onMove }: TaskCardProps) {
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
     e.dataTransfer.setData('taskId', task.id);
     e.dataTransfer.effectAllowed = 'move';
   };
+
+  // Columns the task can move *to* (all columns except the one it already occupies)
+  const moveTargets = COLUMNS.filter(col => col !== task.status);
 
   return (
     <div
@@ -21,10 +26,26 @@ export function TaskCard({ task, onDelete }: TaskCardProps) {
       {task.description && (
         <p className="text-sm text-slate-500 leading-relaxed">{task.description}</p>
       )}
+
+      {/* a11y: Keyboard "Move to" buttons — visually hidden until focused via keyboard.
+          Mouse users are unaffected; keyboard/screen-reader users gain full parity with drag-and-drop. */}
+      <div className="flex gap-1 mt-2 flex-wrap">
+        {moveTargets.map(target => (
+          <button
+            key={target}
+            onClick={() => onMove(task.id, target)}
+            className="sr-only focus:not-sr-only focus:static focus:text-xs focus:font-medium focus:text-indigo-600 focus:bg-indigo-50 focus:border focus:border-indigo-200 focus:px-2 focus:py-0.5 focus:rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            aria-label={`Move "${task.title}" to ${target}`}
+          >
+            → {target}
+          </button>
+        ))}
+      </div>
+
       <button
         onClick={() => onDelete(task.id)}
-        className="absolute top-3 right-3 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-        aria-label="Delete task"
+        className="absolute top-3 right-3 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-300 rounded"
+        aria-label={`Delete task: ${task.title}`}
         title="Delete task"
       >
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ColumnStatus, Task } from '../types';
+import { useState, useEffect, memo } from 'react';
+import type { ColumnStatus, Task } from '../types';
 import { TaskCard } from './TaskCard';
 
 interface ColumnProps {
@@ -10,27 +10,51 @@ interface ColumnProps {
   onDeleteTask: (id: string) => void;
 }
 
-export function Column({ status, tasks, onDropTask, onAddTask, onDeleteTask }: ColumnProps) {
+// UUID v4 format produced by crypto.randomUUID() — used to validate DnD payloads
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const Column = memo(function Column({ status, tasks, onDropTask, onAddTask, onDeleteTask }: ColumnProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
 
+  // Fix: "Ghost card" bug — when drag ends outside the browser window on Windows,
+  // the `dragend` event fires on the document, not the column. Listening globally
+  // ensures isDragOver is always reset, even if the cursor never re-enters the app.
+  useEffect(() => {
+    const resetDragOver = () => setIsDragOver(false);
+    document.addEventListener('dragend', resetDragOver);
+    return () => document.removeEventListener('dragend', resetDragOver);
+  }, []);
+
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault(); // Required to allow dropping
     e.dataTransfer.dropEffect = 'move';
-    setIsDragOver(true);
+    // Guard: only update state if it actually changed to avoid dozens of
+    // redundant setState calls per second while dragging over this column.
+    if (!isDragOver) {
+      setIsDragOver(true);
+    }
   };
 
-  const handleDragLeave = () => {
-    setIsDragOver(false);
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    // Only reset when the cursor truly leaves the column boundary.
+    // Without this guard, moving over a child element (e.g. a TaskCard) inside the
+    // column fires dragLeave for the parent, which would prematurely clear the highlight
+    // and could cause the drop target to be lost in some browsers.
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOver(false);
+    }
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
     const taskId = e.dataTransfer.getData('taskId');
-    if (taskId) {
+    // Security: validate the taskId matches the UUID v4 format before trusting it.
+    // This rejects payloads from external drags, browser extensions, or devtools injection.
+    if (taskId && UUID_REGEX.test(taskId)) {
       onDropTask(taskId, status);
     }
   };
@@ -50,9 +74,8 @@ export function Column({ status, tasks, onDropTask, onAddTask, onDeleteTask }: C
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col bg-slate-100 rounded-xl w-80 max-h-full flex-shrink-0 border border-slate-200 transition-colors ${
-        isDragOver ? 'bg-slate-200 ring-2 ring-indigo-400 border-transparent' : ''
-      }`}
+      className={`flex flex-col bg-slate-100 rounded-xl w-80 max-h-full flex-shrink-0 border border-slate-200 transition-colors ${isDragOver ? 'bg-slate-200 ring-2 ring-indigo-400 border-transparent' : ''
+        }`}
     >
       <div className="p-4 flex items-center justify-between border-b border-slate-200 bg-slate-50/50 rounded-t-xl">
         <h2 className="font-semibold text-slate-700">{status}</h2>
@@ -63,20 +86,32 @@ export function Column({ status, tasks, onDropTask, onAddTask, onDeleteTask }: C
 
       <div className="p-3 flex-1 overflow-y-auto flex flex-col gap-3">
         {tasks.map(task => (
-          <TaskCard key={task.id} task={task} onDelete={onDeleteTask} />
+          <TaskCard
+            key={task.id}
+            task={task}
+            onDelete={onDeleteTask}
+            onMove={onDropTask}
+          />
         ))}
 
         {isAdding ? (
           <form onSubmit={handleAddSubmit} className="bg-white p-3 rounded-lg shadow-sm border border-indigo-300 ring-1 ring-indigo-100">
+            {/* a11y: sr-only label provides a screen-reader-visible name without changing the visual layout */}
+            <label htmlFor={`new-title-${status}`} className="sr-only">Task title</label>
             <input
+              id={`new-title-${status}`}
               type="text"
               autoFocus
+              maxLength={100}
               placeholder="Task title"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               className="w-full text-sm font-medium text-slate-800 border-none outline-none placeholder-slate-400 mb-2 bg-transparent"
             />
+            <label htmlFor={`new-desc-${status}`} className="sr-only">Task description</label>
             <textarea
+              id={`new-desc-${status}`}
+              maxLength={500}
               placeholder="Description (optional)"
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
@@ -114,4 +149,4 @@ export function Column({ status, tasks, onDropTask, onAddTask, onDeleteTask }: C
       </div>
     </div>
   );
-}
+});

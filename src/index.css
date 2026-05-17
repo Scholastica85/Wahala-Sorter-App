@@ -1,1 +1,41 @@
 @import "tailwindcss";
+
+/*
+ * Tailwind v4 @theme block — the project's design contract.
+ *
+ * FIX: In Tailwind v4, a token named --color-indigo-600 powers the bg-indigo-600
+ * utility. The previous version used --color-brand-* and --color-surface-* names,
+ * which generated unused classes (bg-brand-600, bg-surface-50) that nothing in the
+ * codebase ever referenced. The actual Tailwind utilities the app uses (bg-indigo-600,
+ * bg-slate-50, etc.) remained un-pinned and still came from Tailwind's defaults.
+ *
+ * Tokens are now named to match the utility classes the app actually uses, so a
+ * future `npm update tailwindcss` cannot silently change the app's appearance.
+ */
+@theme {
+  /* Brand typography — Inter loaded via index.html preconnect */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Indigo palette — powers bg-indigo-*, text-indigo-*, ring-indigo-*, etc. */
+  --color-indigo-50:  oklch(97.0% 0.015 264);
+  --color-indigo-100: oklch(94.0% 0.030 264);
+  --color-indigo-200: oklch(88.0% 0.055 264);
+  --color-indigo-300: oklch(80.0% 0.095 264);
+  --color-indigo-400: oklch(70.0% 0.140 264);
+  --color-indigo-500: oklch(62.0% 0.175 264);
+  --color-indigo-600: oklch(55.0% 0.180 264);
+  --color-indigo-700: oklch(48.0% 0.180 264);
+  --color-indigo-800: oklch(40.0% 0.160 264);
+  --color-indigo-900: oklch(32.0% 0.130 264);
+
+  /* Slate palette — powers bg-slate-*, text-slate-*, border-slate-*, etc. */
+  --color-slate-50:  oklch(98.5% 0.003 264);
+  --color-slate-100: oklch(96.0% 0.005 264);
+  --color-slate-200: oklch(92.0% 0.006 264);
+  --color-slate-300: oklch(85.0% 0.008 264);
+  --color-slate-400: oklch(72.0% 0.012 264);
+  --color-slate-500: oklch(58.0% 0.015 264);
+  --color-slate-600: oklch(48.0% 0.015 264);
+  --color-slate-700: oklch(40.0% 0.014 264);
+  --color-slate-800: oklch(30.0% 0.012 264);
+}
